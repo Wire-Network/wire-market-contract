@@ -7,17 +7,17 @@ and custom data types.
 */
 
 
-#include <eosio/eosio.hpp>
-#include <eosio/singleton.hpp>
-#include <eosio/asset.hpp>
+#include <sysio/sysio.hpp>
+#include <sysio/singleton.hpp>
+#include <sysio/asset.hpp>
 
-using namespace eosio;
+using namespace sysio;
 using namespace std;
 
 namespace atomicassets {
     static constexpr double MAX_MARKET_FEE = 0.15;
 
-    static constexpr name ATOMICASSETS_ACCOUNT = name("atomicassets");
+    static constexpr name ATOMICASSETS_ACCOUNT = name("sysio.nft");
 
     //Custom vector types need to be defined because otherwise a bug in the ABI serialization
     //would cause the ABI to be invalid
@@ -47,6 +47,8 @@ namespace atomicassets {
     struct FORMAT {
         string name;
         string type;
+
+        SYSLIB_SERIALIZE(FORMAT, (name)(type))
     };
 
     struct collections_s {
@@ -145,12 +147,16 @@ namespace atomicassets {
         uint64_t                 offer_counter     = 1;
         vector <FORMAT>          collection_format = {};
         vector <extended_symbol> supported_tokens  = {};
+
+        SYSLIB_SERIALIZE(config_s, (asset_counter)(template_counter)(offer_counter)(collection_format)(supported_tokens))
     };
     typedef singleton <name("config"), config_s>             config_t;
 
     struct tokenconfigs_s {
         name        standard = name("atomicassets");
         std::string version  = string("1.0.0");
+
+        SYSLIB_SERIALIZE(tokenconfigs_s, (standard)(version))
     };
     typedef singleton <name("tokenconfigs"), tokenconfigs_s> tokenconfigs_t;
 

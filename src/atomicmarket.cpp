@@ -406,7 +406,7 @@ ACTION atomicmarket::announcesale(
         check(sale_itr->seller != seller,
             "You have already announced a sale for these assets. You can cancel a sale using the cancelsale action.");
 
-        sale_itr++;
+        ++sale_itr;
     }
 
 
@@ -554,7 +554,7 @@ ACTION atomicmarket::purchasesale(
         delphioracle::datapoints_t datapoints = delphioracle::get_datapoints(symbol_pair.delphi_pair_name);
 
         bool found_point_with_median = false;
-        for (auto itr = datapoints.begin(); itr != datapoints.end(); itr++) {
+        for (auto itr = datapoints.begin(); itr != datapoints.end(); ++itr) {
             if (itr->median == intended_delphi_median) {
                 found_point_with_median = true;
                 break;
@@ -693,7 +693,7 @@ ACTION atomicmarket::announceauct(
         check(auction_itr->seller != seller,
             "You have already announced an auction for these assets. You can cancel an auction using the cancelauct action.");
 
-        auction_itr++;
+        ++auction_itr;
     }
 
 
@@ -1434,7 +1434,7 @@ void atomicmarket::receive_asset_transfer(
                 break;
             }
 
-            auction_itr++;
+            ++auction_itr;
         }
 
         auctions_by_hash.modify(auction_itr, same_payer, [&](auto &_auction) {
@@ -1492,7 +1492,7 @@ void atomicmarket::receive_asset_offer(
                 break;
             }
 
-            sale_itr++;
+            ++sale_itr;
         }
 
         check(sale_itr->offer_id == -1, "An offer for this sale has already been created");
@@ -1844,7 +1844,7 @@ void atomicmarket::internal_payout_sale(
     });
 
     // Bonus fees
-    for (auto bonusfee_itr = bonusfees.begin(); bonusfee_itr != bonusfees.end(); bonusfee_itr++) {
+    for (auto bonusfee_itr = bonusfees.begin(); bonusfee_itr != bonusfees.end(); ++bonusfee_itr) {
         auto counter_range_itr = std::find_if(
             bonusfee_itr->counter_ranges.begin(),
             bonusfee_itr->counter_ranges.end(),
