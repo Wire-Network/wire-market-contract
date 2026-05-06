@@ -15,16 +15,16 @@ namespace delphioracle {
 
         asset bounty_amount;
 
-        std::vector <eosio::name> approving_custodians;
-        std::vector <eosio::name> approving_oracles;
+        std::vector <sysio::name> approving_custodians;
+        std::vector <sysio::name> approving_oracles;
 
         symbol base_symbol;
         asset_type base_type;
-        eosio::name base_contract;
+        sysio::name base_contract;
 
         symbol quote_symbol;
         asset_type quote_type;
-        eosio::name quote_contract;
+        sysio::name quote_contract;
 
         uint64_t quoted_precision;
 
@@ -51,7 +51,7 @@ namespace delphioracle {
 
     };
 
-    typedef eosio::multi_index<"datapoints"_n, datapoints_s,
+    typedef sysio::multi_index<"datapoints"_n, datapoints_s,
         indexed_by<"value"_n, const_mem_fun < datapoints_s, uint64_t, &datapoints_s::by_value>>,
     indexed_by<"timestamp"_n, const_mem_fun<datapoints_s, uint64_t, &datapoints_s::by_timestamp>>>
     datapoints_t;

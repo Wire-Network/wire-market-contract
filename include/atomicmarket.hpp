@@ -1,14 +1,14 @@
-#include <eosio/eosio.hpp>
-#include <eosio/singleton.hpp>
-#include <eosio/asset.hpp>
-#include <eosio/system.hpp>
-#include <eosio/crypto.hpp>
+#include <sysio/sysio.hpp>
+#include <sysio/singleton.hpp>
+#include <sysio/asset.hpp>
+#include <sysio/system.hpp>
+#include <sysio/crypto.hpp>
 
 #include <atomicassets-interface.hpp>
 #include <delphioracle-interface.hpp>
 
 using namespace std;
-using namespace eosio;
+using namespace sysio;
 
 static constexpr name DEFAULT_MARKETPLACE_CREATOR = name("fees.atomic");
 
@@ -23,13 +23,23 @@ checksum256 hash_asset_ids(const vector <uint64_t> &asset_ids) {
     std::copy(asset_ids.begin(), asset_ids.end(), asset_ids_array);
     std::sort(asset_ids_array, asset_ids_array + asset_ids.size());
 
-    return eosio::sha256((char *) asset_ids_array, sizeof(asset_ids_array));
+    return sysio::sha256((char *) asset_ids_array, sizeof(asset_ids_array));
 };
 
 
 CONTRACT atomicmarket : public contract {
 public:
-    using contract::contract;
+    atomicmarket(name receiver, name code, datastream<const char *> ds)
+        : contract(receiver, code, ds),
+          sales(receiver, receiver.value),
+          auctions(receiver, receiver.value),
+          buyoffers(receiver, receiver.value),
+          template_buyoffers(receiver, receiver.value),
+          balances(receiver, receiver.value),
+          marketplaces(receiver, receiver.value),
+          counters(receiver, receiver.value),
+          bonusfees(receiver, receiver.value),
+          config(receiver, receiver.value) {}
 
     ACTION init();
 
@@ -238,21 +248,21 @@ public:
     );
 
 
-    void receive_token_transfer(
+    [[sysio::on_notify("*::transfer")]] void receive_token_transfer(
         name from,
         name to,
         asset quantity,
         string memo
     );
 
-    void receive_asset_transfer(
+    [[sysio::on_notify("sysio.nft::transfer")]] void receive_asset_transfer(
         name from,
         name to,
         vector <uint64_t> asset_ids,
         string memo
     );
 
-    void receive_asset_offer(
+    [[sysio::on_notify("sysio.nft::lognewoffer")]] void receive_asset_offer(
         uint64_t offer_id,
         name sender,
         name recipient,
@@ -320,11 +330,15 @@ private:
         name counter_name;
         uint64_t start_id;
         uint64_t end_id;
+
+        SYSLIB_SERIALIZE(COUNTER_RANGE, (counter_name)(start_id)(end_id))
     };
 
     struct TOKEN {
         name   token_contract;
         symbol token_symbol;
+
+        SYSLIB_SERIALIZE(TOKEN, (token_contract)(token_symbol))
     };
 
     struct SYMBOLPAIR {
@@ -332,6 +346,8 @@ private:
         symbol settlement_symbol;
         name   delphi_pair_name;
         bool   invert_delphi_pair;
+
+        SYSLIB_SERIALIZE(SYMBOLPAIR, (listing_symbol)(settlement_symbol)(delphi_pair_name)(invert_delphi_pair))
     };
 
 
@@ -459,34 +475,51 @@ private:
 
 
     TABLE config_s {
-        string              version                  = "1.3.3";
-        uint64_t            sale_counter             = 0; // deprecated and no longer used
-        uint64_t            auction_counter          = 0; // deprecated and no longer used
-        double              minimum_bid_increase     = 0.1;
-        uint32_t            minimum_auction_duration = 120; //2 minutes
-        uint32_t            maximum_auction_duration = 2592000; //30 days
-        uint32_t            auction_reset_duration   = 120; //2 minutes
-        vector <TOKEN>      supported_tokens         = {};
-        vector <SYMBOLPAIR> supported_symbol_pairs   = {};
-        double              maker_market_fee         = 0.01;
-        double              taker_market_fee         = 0.01;
-        name                atomicassets_account     = atomicassets::ATOMICASSETS_ACCOUNT;
-        name                delphioracle_account     = delphioracle::DELPHIORACLE_ACCOUNT;
+        string              version;
+        uint64_t            sale_counter; // deprecated and no longer used
+        uint64_t            auction_counter; // deprecated and no longer used
+        double              minimum_bid_increase;
+        uint32_t            minimum_auction_duration; //2 minutes
+        uint32_t            maximum_auction_duration; //30 days
+        uint32_t            auction_reset_duration; //2 minutes
+        vector <TOKEN>      supported_tokens;
+        vector <SYMBOLPAIR> supported_symbol_pairs;
+        double              maker_market_fee;
+        double              taker_market_fee;
+        name                atomicassets_account;
+        name                delphioracle_account;
+
+        config_s()
+            : version("1.3.3"),
+              sale_counter(0),
+              auction_counter(0),
+              minimum_bid_increase(0.1),
+              minimum_auction_duration(120),
+              maximum_auction_duration(2592000),
+              auction_reset_duration(120),
+              supported_tokens(),
+              supported_symbol_pairs(),
+              maker_market_fee(0.01),
+              taker_market_fee(0.01),
+              atomicassets_account(atomicassets::ATOMICASSETS_ACCOUNT),
+              delphioracle_account(delphioracle::DELPHIORACLE_ACCOUNT) {}
+
+        SYSLIB_SERIALIZE(config_s, (version)(sale_counter)(auction_counter)(minimum_bid_increase)(minimum_auction_duration)(maximum_auction_duration)(auction_reset_duration)(supported_tokens)(supported_symbol_pairs)(maker_market_fee)(taker_market_fee)(atomicassets_account)(delphioracle_account))
     };
     typedef singleton <name("config"), config_s>               config_t;
     // https://github.com/EOSIO/eosio.cdt/issues/280
     typedef multi_index <name("config"), config_s>             config_t_for_abi;
 
 
-    sales_t        sales        = sales_t(get_self(), get_self().value);
-    auctions_t     auctions     = auctions_t(get_self(), get_self().value);
-    buyoffers_t    buyoffers    = buyoffers_t(get_self(), get_self().value);
-    template_buyoffers_t template_buyoffers = template_buyoffers_t(get_self(), get_self().value);
-    balances_t     balances     = balances_t(get_self(), get_self().value);
-    marketplaces_t marketplaces = marketplaces_t(get_self(), get_self().value);
-    counters_t     counters     = counters_t(get_self(), get_self().value);
-    bonusfees_t    bonusfees    = bonusfees_t(get_self(), get_self().value);
-    config_t       config       = config_t(get_self(), get_self().value);
+    sales_t        sales;
+    auctions_t     auctions;
+    buyoffers_t    buyoffers;
+    template_buyoffers_t template_buyoffers;
+    balances_t     balances;
+    marketplaces_t marketplaces;
+    counters_t     counters;
+    bonusfees_t    bonusfees;
+    config_t       config;
 
 
     name get_collection_and_check_assets(name owner, vector <uint64_t> asset_ids);
@@ -538,38 +571,3 @@ private:
     void internal_transfer_assets(name to, vector <uint64_t> asset_ids, string memo);
 
 };
-
-
-extern "C"
-void apply(uint64_t receiver, uint64_t code, uint64_t action) {
-    if (code == receiver) {
-        // Since some version of CDT onl 32 actions can be listed here, because of preprocessor
-        // magic. From 33 on code doesn't compile.
-        // Hacky solution: Split the switch into two...
-        // In the old CDT this creates interestingly enough the same WASM, so we can leave it as is
-        // to support both CDT versions
-        switch (action) {
-            EOSIO_DISPATCH_HELPER(atomicmarket, \
-            (init)(convcounters)(setminbidinc)(setversion)(addconftoken)(adddelphi)(setmarketfee)(regmarket)(withdraw) \
-            (addbonusfee)(addafeectr)(stopbonusfee)(delbonusfee) \
-            (announcesale)(cancelsale)(purchasesale)(assertsale) \
-            (announceauct)(cancelauct)(auctionbid)(auctclaimbuy)(auctclaimsel)(assertauct) \
-            (createbuyo)(cancelbuyo)(acceptbuyo)(declinebuyo) \
-            (paysaleram)(payauctram)(paybuyoram) \
-            (lognewsale)(lognewauct))
-        }
-        switch(action) {
-            EOSIO_DISPATCH_HELPER(atomicmarket, \
-            (lognewbuyo)(logsalestart)(logauctstart) \
-            (createtbuyo)(canceltbuyo)(fulfilltbuyo))
-        }
-    } else if (code == atomicassets::ATOMICASSETS_ACCOUNT.value && action == name("transfer").value) {
-        eosio::execute_action(name(receiver), name(code), &atomicmarket::receive_asset_transfer);
-
-    } else if (code == atomicassets::ATOMICASSETS_ACCOUNT.value && action == name("lognewoffer").value) {
-        eosio::execute_action(name(receiver), name(code), &atomicmarket::receive_asset_offer);
-
-    } else if (action == name("transfer").value) {
-        eosio::execute_action(name(receiver), name(code), &atomicmarket::receive_token_transfer);
-    }
-}
